@@ -1,0 +1,213 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  firstName     String
+  lastName      String
+  email         String    @unique
+  passwordHash  String
+  role          Role      @default(USER)
+  isActive      Boolean   @default(true)
+  referralCode  String    @unique @default(cuid())
+  referredById  String?
+  referredBy    User?     @relation("Referrals", fields: [referredById], references: [id])
+  referrals     User[]    @relation("Referrals")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  investments   Investment[]
+  transactions  Transaction[]
+  paymentRequests PaymentRequest[]
+  withdrawalRequests WithdrawalRequest[]
+  notifications Notification[]
+  supportTickets SupportTicket[]
+  auditLogs     AuditLog[]
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model InvestmentPlan {
+  id              String   @id @default(cuid())
+  name            String
+  category        String   // Regular, Gold, Premium
+  description     String
+  durationMonths  Int
+  minCapital      Decimal
+  maxCapital      Decimal?
+  illustrativeReturnRate Decimal // e.g. 0.12 for 12%
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  investments     Investment[]
+}
+
+model Investment {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  planId          String
+  plan            InvestmentPlan @relation(fields: [planId], references: [id])
+  capital         Decimal
+  status          InvestmentStatus @default(PENDING)
+  startDate       DateTime?
+  maturityDate    DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  contributions   InvestmentContribution[]
+  transactions    Transaction[]
+}
+
+enum InvestmentStatus {
+  PENDING
+  ACTIVE
+  MATURED
+  CANCELLED
+}
+
+model InvestmentContribution {
+  id              String   @id @default(cuid())
+  investmentId    String
+  investment      Investment @relation(fields: [investmentId], references: [id])
+  amount          Decimal
+  type            String   // INITIAL, TOPUP
+  status          String   @default("PENDING")
+  createdAt       DateTime @default(now())
+}
+
+model Transaction {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  investmentId    String?
+  investment      Investment? @relation(fields: [investmentId], references: [id])
+  type            TransactionType
+  amount          Decimal
+  currency        String   @default("USD")
+  status          TransactionStatus @default(PENDING)
+  description     String?
+  adminNotes      String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  createdById     String?
+}
+
+enum TransactionType {
+  DEPOSIT
+  INVESTMENT
+  TOPUP
+  SIMULATED_EARNINGS
+  WITHDRAWAL_REQUEST
+  REFUND
+  ADJUSTMENT
+}
+
+enum TransactionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+model PaymentRequest {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  amount          Decimal
+  method          PaymentMethod
+  reference       String?  // payment ref, tx hash, etc.
+  status          RequestStatus @default(PENDING)
+  adminNotes      String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  CRYPTOCURRENCY
+  GIFT_CARD
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model WithdrawalRequest {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  amount          Decimal
+  method          String
+  status          RequestStatus @default(PENDING)
+  adminNotes      String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Notification {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  title           String
+  message         String
+  isRead          Boolean  @default(false)
+  type            String
+  createdAt       DateTime @default(now())
+}
+
+model SupportTicket {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  category        String
+  subject         String
+  status          String   @default("OPEN")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  messages        SupportMessage[]
+}
+
+model SupportMessage {
+  id              String   @id @default(cuid())
+  ticketId        String
+  ticket          SupportTicket @relation(fields: [ticketId], references: [id])
+  senderId        String
+  content         String
+  isAdmin         Boolean  @default(false)
+  createdAt       DateTime @default(now())
+}
+
+model AuditLog {
+  id              String   @id @default(cuid())
+  userId          String?
+  user            User?    @relation(fields: [userId], references: [id])
+  action          String
+  entity          String
+  entityId        String?
+  details         String?
+  createdAt       DateTime @default(now())
+}
+
+model PlatformSetting {
+  id              String   @id @default(cuid())
+  key             String   @unique
+  value           String
+  updatedAt       DateTime @updatedAt
+}
